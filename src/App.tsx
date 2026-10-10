@@ -52,7 +52,7 @@ function AppContent() {
         {view === 'reminders' && <RemindersView />}
         {view === 'memory' && <MemoryView />}
         {view === 'search' && <SearchView onNavigate={setView} />}
-        {view === 'ai' && <AiAssistantView />}
+        {view === 'ai' && <AiAssistantView onNavigate={setView} />}
         {view === 'settings' && <SettingsView theme={theme} onToggleTheme={toggleTheme} />}
       </main>
     </div>
