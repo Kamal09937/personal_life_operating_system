@@ -22,11 +22,40 @@ function saveFired(map: Record<string, number>) {
   localStorage.setItem(FIRED_KEY, JSON.stringify(pruned));
 }
 
+function playAlertSound() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    const playTone = (freq: number, start: number, duration: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, now + start);
+      gain.gain.linearRampToValueAtTime(0.3, now + start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + start + duration);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + duration);
+    };
+
+    playTone(880, 0, 0.18);
+    playTone(1175, 0.22, 0.25);
+  } catch {
+    /* ignore */
+  }
+}
+
 function fireNotification(event: EventItem, when: 'now' | 'soon') {
   const body = when === 'now'
     ? `Starting now${event.start_time ? ` at ${event.start_time}` : ''}`
     : `Coming up${event.start_time ? ` at ${event.start_time}` : ''}`;
   const fullBody = event.description ? `${body} — ${event.description}` : body;
+
+  playAlertSound();
 
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try {

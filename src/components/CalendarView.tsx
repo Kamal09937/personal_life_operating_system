@@ -201,18 +201,24 @@ function EventForm({ event, defaultDate, onClose, onSave }: {
   const [endTime, setEndTime] = useState(event?.end_time ?? '');
   const [reminderTime, setReminderTime] = useState(event?.reminder_time ?? '');
   const [recurring, setRecurring] = useState<Recurring>(event?.recurring ?? 'None');
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
-    if (!title.trim()) return;
-    onSave({
-      title: title.trim(),
-      description: description.trim(),
-      event_date: eventDate,
-      start_time: startTime || null,
-      end_time: endTime || null,
-      reminder_time: reminderTime || null,
-      recurring,
-    });
+  const save = async () => {
+    if (!title.trim() || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        title: title.trim(),
+        description: description.trim(),
+        event_date: eventDate,
+        start_time: startTime || null,
+        end_time: endTime || null,
+        reminder_time: reminderTime || null,
+        recurring,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -251,8 +257,10 @@ function EventForm({ event, defaultDate, onClose, onSave }: {
           </div>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={save}>{event ? 'Save Changes' : 'Create Event'}</button>
+          <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button className="btn-primary" onClick={save} disabled={saving || !title.trim()}>
+            {saving ? 'Saving...' : event ? 'Save Changes' : 'Create Event'}
+          </button>
         </div>
       </div>
     </Modal>
