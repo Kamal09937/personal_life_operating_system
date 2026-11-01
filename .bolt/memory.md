@@ -23,7 +23,7 @@
 ## Decisions, constraints & rationale
 
 - Event CRUD persists to Supabase via `useCrud` hook
-- All forms (Notes, Tasks, Goals, Expenses, Memory, Documents, Reminders, Calendar) now use unified reliable save pattern: `onSave` awaited, saving state tracked, buttons disabled during save to prevent double-click race conditions
+- All forms (Notes, Tasks, Goals, Expenses, Memory, Documents, Reminders, Calendar) use unified save pattern: `onSave` awaited, saving state tracked, buttons disabled during save to prevent double-click race conditions
 - Success confirmation toast appears via existing `useCrud` hook when save completes
 - Reminder system implemented as a polling hook checking today's events every 30 seconds
 - Fires notifications at `reminder_time` (if set) and again at event start time
@@ -32,6 +32,10 @@
 - Notifications + audio only fire while app tab is open — known limitation
 - `reminder_time` field on events controls early notification timing
 - Auth context gates reminder system (runs while signed in)
+- **Realtime sync:** `useCrud` now uses optimistic updates (instant UI feedback on insert/update/delete) with automatic rollback on failure
+- Supabase realtime subscriptions enabled on all tables (notes, tasks, events, goals, milestones, documents, expenses, reminders, memories) — UI updates instantly from any source (same tab, other tabs, DB changes)
+- Optimistic update pattern: insert prepends to list, update patches in place, delete removes immediately; failed writes revert and show error
+- Realtime publication added via Supabase migration for all tables
 
 ## Open questions & assumptions
 
@@ -39,4 +43,4 @@
 - Polling interval (30s) may miss exact-second timing; assumed acceptable
 - Unknown if users need recurring event support or cross-day reminders (currently only checks today's events)
 - Web Audio API requires user interaction gesture before first playback in some browsers (assumed acceptable since notification permission implies prior interaction)
-- Auto-save after editing not yet implemented — current pattern is manual save with button; user requested auto-save but implementation not confirmed done
+- Auto-save after inline editing not yet implemented — current pattern is manual save with button; realtime sync handles cross-tab but auto-save UX is separate
