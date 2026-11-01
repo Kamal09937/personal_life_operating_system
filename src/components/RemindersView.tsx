@@ -124,16 +124,22 @@ function ReminderForm({ reminder, onClose, onSave }: {
   const [reminderDate, setReminderDate] = useState(reminder?.reminder_date ?? todayISO());
   const [reminderTime, setReminderTime] = useState(reminder?.reminder_time ?? '');
   const [recurring, setRecurring] = useState<Recurring>(reminder?.recurring ?? 'None');
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
-    if (!title.trim()) return;
-    onSave({
-      title: title.trim(),
-      description: description.trim(),
-      reminder_date: reminderDate,
-      reminder_time: reminderTime || null,
-      recurring,
-    });
+  const save = async () => {
+    if (!title.trim() || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        title: title.trim(),
+        description: description.trim(),
+        reminder_date: reminderDate,
+        reminder_time: reminderTime || null,
+        recurring,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -164,8 +170,10 @@ function ReminderForm({ reminder, onClose, onSave }: {
           </select>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={save}>{reminder ? 'Save Changes' : 'Create Reminder'}</button>
+          <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button className="btn-primary" onClick={save} disabled={saving || !title.trim()}>
+            {saving ? 'Saving...' : reminder ? 'Save Changes' : 'Create Reminder'}
+          </button>
         </div>
       </div>
     </Modal>

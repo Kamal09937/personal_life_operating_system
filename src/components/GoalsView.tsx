@@ -201,17 +201,23 @@ function GoalForm({ goal, onClose, onSave }: {
   const [progress, setProgress] = useState(goal?.progress ?? 0);
   const [priority, setPriority] = useState<Priority>(goal?.priority ?? 'Medium');
   const [status, setStatus] = useState<GoalStatus>(goal?.status ?? 'Active');
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
-    if (!title.trim()) return;
-    onSave({
-      title: title.trim(),
-      description: description.trim(),
-      start_date: startDate,
-      target_date: targetDate || null,
-      progress: status === 'Completed' ? 100 : progress,
-      priority, status,
-    });
+  const save = async () => {
+    if (!title.trim() || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        title: title.trim(),
+        description: description.trim(),
+        start_date: startDate,
+        target_date: targetDate || null,
+        progress: status === 'Completed' ? 100 : progress,
+        priority, status,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -252,8 +258,10 @@ function GoalForm({ goal, onClose, onSave }: {
           <input type="range" min="0" max="100" value={progress} onChange={(e) => setProgress(Number(e.target.value))} className="w-full accent-emerald-500" />
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={save}>{goal ? 'Save Changes' : 'Create Goal'}</button>
+          <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button className="btn-primary" onClick={save} disabled={saving || !title.trim()}>
+            {saving ? 'Saving...' : goal ? 'Save Changes' : 'Create Goal'}
+          </button>
         </div>
       </div>
     </Modal>

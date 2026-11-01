@@ -222,18 +222,26 @@ function ExpenseForm({ expense, onClose, onSave }: {
   const [description, setDescription] = useState(expense?.description ?? '');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(expense?.payment_method ?? 'Cash');
   const [expenseDate, setExpenseDate] = useState(expense?.expense_date ?? todayISO());
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
-    const amt = parseFloat(amount);
-    if (isNaN(amt) || amt <= 0) return;
-    onSave({
-      amount: amt,
-      currency,
-      category,
-      description: description.trim(),
-      payment_method: paymentMethod,
-      expense_date: expenseDate,
-    });
+  const amt = parseFloat(amount);
+  const canSave = !isNaN(amt) && amt > 0;
+
+  const save = async () => {
+    if (!canSave || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        amount: amt,
+        currency,
+        category,
+        description: description.trim(),
+        payment_method: paymentMethod,
+        expense_date: expenseDate,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -276,8 +284,10 @@ function ExpenseForm({ expense, onClose, onSave }: {
           <input type="date" value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} className="input" />
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={save}>{expense ? 'Save Changes' : 'Add Expense'}</button>
+          <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button className="btn-primary" onClick={save} disabled={saving || !canSave}>
+            {saving ? 'Saving...' : expense ? 'Save Changes' : 'Add Expense'}
+          </button>
         </div>
       </div>
     </Modal>

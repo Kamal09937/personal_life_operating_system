@@ -125,10 +125,18 @@ function MemoryForm({ memory, onClose, onSave }: {
   const [title, setTitle] = useState(memory?.title ?? '');
   const [content, setContent] = useState(memory?.content ?? '');
   const [category, setCategory] = useState(memory?.category ?? 'General');
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
-    if (!title.trim() && !content.trim()) return;
-    onSave({ title: title.trim(), content: content.trim(), category });
+  const canSave = title.trim().length > 0 || content.trim().length > 0;
+
+  const save = async () => {
+    if (!canSave || saving) return;
+    setSaving(true);
+    try {
+      await onSave({ title: title.trim(), content: content.trim(), category });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -149,8 +157,10 @@ function MemoryForm({ memory, onClose, onSave }: {
           </select>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={save}>{memory ? 'Save Changes' : 'Save Memory'}</button>
+          <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button className="btn-primary" onClick={save} disabled={saving || !canSave}>
+            {saving ? 'Saving...' : memory ? 'Save Changes' : 'Save Memory'}
+          </button>
         </div>
       </div>
     </Modal>

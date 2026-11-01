@@ -138,10 +138,18 @@ function NoteForm({ note, onClose, onSave }: {
   const [content, setContent] = useState(note?.content ?? '');
   const [category, setCategory] = useState(note?.category ?? 'General');
   const [tags, setTags] = useState(note?.tags ?? '');
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
-    if (!title.trim() && !content.trim()) return;
-    onSave({ title: title.trim(), content, category, tags: tags.trim() });
+  const canSave = title.trim().length > 0 || content.trim().length > 0;
+
+  const save = async () => {
+    if (!canSave || saving) return;
+    setSaving(true);
+    try {
+      await onSave({ title: title.trim(), content, category, tags: tags.trim() });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -168,8 +176,10 @@ function NoteForm({ note, onClose, onSave }: {
           </div>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={save}>{note ? 'Save Changes' : 'Create Note'}</button>
+          <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button className="btn-primary" onClick={save} disabled={saving || !canSave}>
+            {saving ? 'Saving...' : note ? 'Save Changes' : 'Create Note'}
+          </button>
         </div>
       </div>
     </Modal>

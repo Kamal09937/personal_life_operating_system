@@ -5,6 +5,7 @@
 - Calendar/event management app with reminder notifications
 - Users expect persistence of all event changes (create/edit/delete) and active reminders for upcoming events
 - Built on Vite + React with Supabase backend (auth + CRUD)
+- App includes multiple entity types beyond calendar: Notes, Tasks, Goals, Expenses, Memory, Documents, Reminders
 
 ## Brand personality & voice
 
@@ -17,11 +18,13 @@
 - Components organized under `src/components/`; path alias `@/` maps to `src/`
 - Calendar view includes a permission prompt banner between header and calendar grid for enabling browser notifications
 - Toast-based fallback notifications when browser notifications aren't available/permitted
-- Modal save button shows loading state ("Saving...") and disables while async save in progress; disabled until required fields (title) are entered
+- Modal save buttons show loading state ("Saving...") and disable (plus Cancel) while async save in progress; disabled until required fields are filled (title for most forms, valid amount for expenses, title/content for notes/memory)
 
 ## Decisions, constraints & rationale
 
 - Event CRUD persists to Supabase via `useCrud` hook
+- All forms (Notes, Tasks, Goals, Expenses, Memory, Documents, Reminders, Calendar) now use unified reliable save pattern: `onSave` awaited, saving state tracked, buttons disabled during save to prevent double-click race conditions
+- Success confirmation toast appears via existing `useCrud` hook when save completes
 - Reminder system implemented as a polling hook checking today's events every 30 seconds
 - Fires notifications at `reminder_time` (if set) and again at event start time
 - Browser notifications require explicit user permission via in-app banner ("Enable" button)
@@ -29,7 +32,6 @@
 - Notifications + audio only fire while app tab is open — known limitation
 - `reminder_time` field on events controls early notification timing
 - Auth context gates reminder system (runs while signed in)
-- Form save flow: `onSave` must be properly awaited; modal closes only after save completes; button disabled during save to prevent double-click race conditions
 
 ## Open questions & assumptions
 
@@ -37,3 +39,4 @@
 - Polling interval (30s) may miss exact-second timing; assumed acceptable
 - Unknown if users need recurring event support or cross-day reminders (currently only checks today's events)
 - Web Audio API requires user interaction gesture before first playback in some browsers (assumed acceptable since notification permission implies prior interaction)
+- Auto-save after editing not yet implemented — current pattern is manual save with button; user requested auto-save but implementation not confirmed done

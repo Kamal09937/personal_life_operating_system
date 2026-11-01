@@ -173,17 +173,23 @@ function TaskForm({ task, onClose, onSave }: {
   const [dueTime, setDueTime] = useState(task?.due_time ?? '');
   const [recurring, setRecurring] = useState<Recurring>(task?.recurring ?? 'None');
   const [category, setCategory] = useState(task?.category ?? 'General');
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
-    if (!title.trim()) return;
-    onSave({
-      title: title.trim(),
-      description: description.trim(),
-      priority, status,
-      due_date: dueDate || null,
-      due_time: dueTime || null,
-      recurring, category,
-    });
+  const save = async () => {
+    if (!title.trim() || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        title: title.trim(),
+        description: description.trim(),
+        priority, status,
+        due_date: dueDate || null,
+        due_time: dueTime || null,
+        recurring, category,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -232,8 +238,10 @@ function TaskForm({ task, onClose, onSave }: {
           </div>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={save}>{task ? 'Save Changes' : 'Create Task'}</button>
+          <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button className="btn-primary" onClick={save} disabled={saving || !title.trim()}>
+            {saving ? 'Saving...' : task ? 'Save Changes' : 'Create Task'}
+          </button>
         </div>
       </div>
     </Modal>

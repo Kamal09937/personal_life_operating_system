@@ -146,16 +146,22 @@ function DocumentForm({ doc, onClose, onSave }: {
   const [category, setCategory] = useState(doc?.category ?? 'General');
   const [tags, setTags] = useState(doc?.tags ?? '');
   const [expiryDate, setExpiryDate] = useState(doc?.expiry_date ?? '');
+  const [saving, setSaving] = useState(false);
 
-  const save = () => {
-    if (!title.trim()) return;
-    onSave({
-      title: title.trim(),
-      file_path: filePath.trim(),
-      category,
-      tags: tags.trim(),
-      expiry_date: expiryDate || null,
-    });
+  const save = async () => {
+    if (!title.trim() || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        title: title.trim(),
+        file_path: filePath.trim(),
+        category,
+        tags: tags.trim(),
+        expiry_date: expiryDate || null,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -186,8 +192,10 @@ function DocumentForm({ doc, onClose, onSave }: {
           <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="important, personal" className="input" />
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={save}>{doc ? 'Save Changes' : 'Add Document'}</button>
+          <button className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+          <button className="btn-primary" onClick={save} disabled={saving || !title.trim()}>
+            {saving ? 'Saving...' : doc ? 'Save Changes' : 'Add Document'}
+          </button>
         </div>
       </div>
     </Modal>
