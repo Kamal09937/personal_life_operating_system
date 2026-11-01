@@ -17,12 +17,14 @@ import { SearchView } from '@/components/SearchView';
 import { AiAssistantView } from '@/components/AiAssistantView';
 import { SettingsView } from '@/components/SettingsView';
 import { Spinner } from '@/components/Feedback';
+import { useEventReminders } from '@/lib/useEventReminders';
 import type { ViewKey } from '@/lib/types';
 
 function AppContent() {
   const { session, loading } = useAuth();
   const [theme, setTheme] = useTheme();
   const [view, setView] = useState<ViewKey>('dashboard');
+  useEventReminders(!!session);
 
   if (loading) {
     return (

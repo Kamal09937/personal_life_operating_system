@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Plus, ChevronLeft, ChevronRight, Trash2, Edit3, Calendar as CalIcon, Clock } from 'lucide-react';
+import { useMemo, useState, useEffect } from 'react';
+import { Plus, ChevronLeft, ChevronRight, Trash2, Edit3, Calendar as CalIcon, Clock, Bell, BellRing, X } from 'lucide-react';
 import { useCrud } from '@/lib/useCrud';
 import type { EventItem, Recurring } from '@/lib/types';
 import { fmtDate, isoFromMonth, todayISO } from '@/lib/helpers';
@@ -15,6 +15,19 @@ export function CalendarView() {
   const [selectedDate, setSelectedDate] = useState<string>(todayISO());
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<EventItem | null>(null);
+  const [showPermBanner, setShowPermBanner] = useState(false);
+
+  useEffect(() => {
+    if (typeof Notification === 'undefined') return;
+    if (Notification.permission === 'default') setShowPermBanner(true);
+  }, []);
+
+  const enableNotifications = () => {
+    if (typeof Notification === 'undefined') return;
+    Notification.requestPermission().then((perm) => {
+      setShowPermBanner(perm !== 'granted');
+    });
+  };
 
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
@@ -51,6 +64,22 @@ export function CalendarView() {
           <Plus size={16} /> New Event
         </button>
       </div>
+
+      {showPermBanner && (
+        <div className="card p-4 flex items-center gap-3 border-sky-200 dark:border-sky-900/50 bg-sky-50 dark:bg-sky-900/20">
+          <div className="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-900/40 flex items-center justify-center flex-shrink-0">
+            <BellRing size={18} className="text-sky-600 dark:text-sky-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold">Enable event reminders</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Get notified when your scheduled events are coming up.</p>
+          </div>
+          <button onClick={enableNotifications} className="btn-primary text-xs px-3 py-2">Enable</button>
+          <button onClick={() => setShowPermBanner(false)} className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700">
+            <X size={16} className="text-slate-400" />
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Calendar grid */}
