@@ -95,6 +95,8 @@ export interface Expense {
   created_at: string;
 }
 
+export type ReminderPriority = 'Low' | 'Medium' | 'High' | 'Critical';
+
 export interface Reminder {
   id: string;
   user_id: string;
@@ -103,6 +105,7 @@ export interface Reminder {
   reminder_date: string;
   reminder_time: string | null;
   recurring: Recurring;
+  priority: ReminderPriority;
   completed: boolean;
   created_at: string;
 }

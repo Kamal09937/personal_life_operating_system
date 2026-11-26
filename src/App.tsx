@@ -18,6 +18,7 @@ import { AiAssistantView } from '@/components/AiAssistantView';
 import { SettingsView } from '@/components/SettingsView';
 import { Spinner } from '@/components/Feedback';
 import { useEventReminders } from '@/lib/useEventReminders';
+import { useSmartReminders } from '@/lib/useSmartReminders';
 import type { ViewKey } from '@/lib/types';
 
 function AppContent() {
@@ -25,6 +26,7 @@ function AppContent() {
   const [theme, setTheme] = useTheme();
   const [view, setView] = useState<ViewKey>('dashboard');
   useEventReminders(!!session);
+  useSmartReminders(!!session);
 
   if (loading) {
     return (
