@@ -29,7 +29,7 @@ function AppContent() {
   const [view, setView] = useState<ViewKey>('dashboard');
   useEventReminders(!!session);
   useSmartReminders(!!session);
-  const { alerts, refresh: refreshAlerts } = useImportantAlerts(!!session);
+  const { alerts, refresh: refreshAlerts, dismiss: dismissAlert } = useImportantAlerts(!!session);
   const [alertsDismissed, setAlertsDismissed] = useState(false);
 
   if (loading) {
@@ -51,7 +51,11 @@ function AppContent() {
       <Sidebar current={view} onNavigate={setView} theme={theme} onToggleTheme={toggleTheme} alertCount={alerts.length} onBellClick={() => { setAlertsDismissed(false); void refreshAlerts(); }} />
       <main className="flex-1 overflow-y-auto p-6">
         {!alertsDismissed && alerts.length > 0 && (
-          <AlertsPanel alerts={alerts} onDismiss={() => setAlertsDismissed(true)} />
+          <AlertsPanel
+            alerts={alerts}
+            onDismiss={(a) => { void dismissAlert(a); }}
+            onDismissAll={() => { setAlertsDismissed(true); for (const a of alerts) void dismissAlert(a); }}
+          />
         )}
         {view === 'dashboard' && <Dashboard onNavigate={setView} theme={theme} />}
         {view === 'notes' && <NotesView />}

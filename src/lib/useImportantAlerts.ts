@@ -65,7 +65,8 @@ function collectAlerts(tasks: Task[], events: EventItem[], reminders: Reminder[]
   for (const r of reminders) {
     if (r.completed) continue;
     if (isOverdue(r.reminder_date)) {
-      alerts.push({ key: `reminder-overdue:${r.id}:${today}`, title: `Overdue reminder: ${r.title}`, body: `Was due ${fmtRel(r.reminder_date)}${r.priority === 'Critical' ? ' — CRITICAL' : ''}`, severity: r.priority === 'Critical' ? 'critical' : 'warning' });    }
+      alerts.push({ key: `reminder-overdue:${r.id}:${today}`, title: `Overdue reminder: ${r.title}`, body: `Was due ${fmtRel(r.reminder_date)}${r.priority === 'Critical' ? ' — CRITICAL' : ''}`, severity: r.priority === 'Critical' ? 'critical' : 'warning' });
+    }
   }
 
   for (const d of documents) {
@@ -115,8 +116,20 @@ function playAlert(severity: ImportantAlert['severity']) {
 export function useImportantAlerts(enabled: boolean) {
   const firedRef = useRef<Record<string, number>>(loadFired());
   const toast = useToast();
-  const [alertCount, setAlertCount] = useState(0);
-  const [alerts, setAlerts] = useState<ImportantAlert[]>([]);
+  const [allAlerts, setAllAlerts] = useState<ImportantAlert[]>([]);
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+
+  const loadDismissals = useCallback(async () => {
+    const { data, error } = await supabase.from('alert_dismissals').select('alert_key');
+    if (!error && data) {
+      setDismissed(new Set((data as { alert_key: string }[]).map((d) => d.alert_key)));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return;
+    void loadDismissals();
+  }, [enabled, loadDismissals]);
 
   const check = useCallback(async () => {
     if (!enabled) return;
@@ -129,35 +142,36 @@ export function useImportantAlerts(enabled: boolean) {
       supabase.from('documents').select('*').eq('archived', false),
     ]);
 
-    const all = collectAlerts(
+    const collected = collectAlerts(
       (tasksRes.data ?? []) as Task[],
       (eventsRes.data ?? []) as EventItem[],
       (remindersRes.data ?? []) as Reminder[],
       (docsRes.data ?? []) as DocumentItem[],
     );
 
-    setAlerts(all);
-    setAlertCount(all.length);
+    setAllAlerts(collected);
 
     const fired = firedRef.current;
-    let soundPlayed = false;
-    for (const alert of all) {
+    let anyFired = false;
+    let hasCritical = false;
+    for (const alert of collected) {
       if (fired[alert.key]) continue;
       fired[alert.key] = Date.now();
-      soundPlayed = true;
+      anyFired = true;
+      if (alert.severity === 'critical') hasCritical = true;
 
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         try {
-          new Notification(alert.title, { body: alert.body, tag: alert.key });
+          const n = new Notification(alert.title, { body: alert.body, tag: alert.key });
+          n.onclick = () => { window.focus(); n.close(); };
         } catch {
           /* ignore */
         }
       }
-      toast(alert.severity === 'critical' ? 'error' : 'info', `${alert.title} — ${alert.body}`);
     }
-    if (soundPlayed) playAlert(all.some((a) => a.severity === 'critical' && !fired[a.key]) ? 'critical' : 'info');
+    if (anyFired) playAlert(hasCritical ? 'critical' : 'info');
     saveFired(fired);
-  }, [enabled, toast]);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -166,5 +180,21 @@ export function useImportantAlerts(enabled: boolean) {
     return () => clearInterval(interval);
   }, [check]);
 
-  return { alertCount, alerts, refresh: check };
+  const dismiss = useCallback(async (alert: ImportantAlert) => {
+    setDismissed((prev) => {
+      const next = new Set(prev);
+      next.add(alert.key);
+      return next;
+    });
+    const { error } = await supabase
+      .from('alert_dismissals')
+      .insert({ alert_key: alert.key });
+    if (error && error.code !== '23505') {
+      toast('error', 'Failed to save cleared alert.');
+    }
+  }, [toast]);
+
+  const activeAlerts = allAlerts.filter((a) => !dismissed.has(a.key));
+
+  return { alertCount: activeAlerts.length, alerts: activeAlerts, refresh: check, dismiss };
 }

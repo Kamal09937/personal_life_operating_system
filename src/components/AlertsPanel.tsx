@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { AlertTriangle, Info, X, BellRing } from 'lucide-react';
+import { AlertTriangle, Info, X, BellRing, Check } from 'lucide-react';
 import type { ImportantAlert } from '@/lib/useImportantAlerts';
 
 interface AlertsPanelProps {
   alerts: ImportantAlert[];
-  onDismiss: () => void;
+  onDismiss: (alert: ImportantAlert) => void;
+  onDismissAll: () => void;
 }
 
-export function AlertsPanel({ alerts, onDismiss }: AlertsPanelProps) {
+export function AlertsPanel({ alerts, onDismiss, onDismissAll }: AlertsPanelProps) {
   const [expanded, setExpanded] = useState(true);
 
   if (alerts.length === 0) return null;
@@ -27,10 +28,17 @@ export function AlertsPanel({ alerts, onDismiss }: AlertsPanelProps) {
             </span>
           </div>
           <div className="flex items-center gap-1">
+            <button
+              onClick={onDismissAll}
+              title="Clear all alerts"
+              className="p-1 rounded hover:bg-emerald-100 dark:hover:bg-emerald-900/30"
+            >
+              <Check size={14} className="text-emerald-500" />
+            </button>
             <button onClick={() => setExpanded(!expanded)} className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30 text-xs text-slate-500" title={expanded ? 'Collapse' : 'Expand'}>
               {expanded ? '−' : '+'}
             </button>
-            <button onClick={onDismiss} className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30" title="Dismiss">
+            <button onClick={onDismissAll} className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30" title="Close panel">
               <X size={14} className="text-slate-500" />
             </button>
           </div>
@@ -38,16 +46,23 @@ export function AlertsPanel({ alerts, onDismiss }: AlertsPanelProps) {
         {expanded && (
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             {[...critical, ...warning, ...info].map((a) => (
-              <div key={a.key} className="flex gap-2.5 px-4 py-3">
+              <div key={a.key} className="flex gap-2.5 px-4 py-3 group hover:bg-slate-50 dark:hover:bg-slate-800/50">
                 {a.severity === 'critical' ? (
                   <AlertTriangle size={15} className="text-red-500 flex-shrink-0 mt-0.5" />
                 ) : (
                   <Info size={15} className={`${a.severity === 'warning' ? 'text-amber-500' : 'text-sky-500'} flex-shrink-0 mt-0.5`} />
                 )}
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className={`text-xs font-medium ${a.severity === 'critical' ? 'text-red-600 dark:text-red-400' : ''}`}>{a.title}</p>
                   <p className="text-[11px] text-slate-400 mt-0.5">{a.body}</p>
                 </div>
+                <button
+                  onClick={() => onDismiss(a)}
+                  title="Mark as seen (clears this alert)"
+                  className="p-1 rounded self-start opacity-0 group-hover:opacity-100 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-opacity flex-shrink-0"
+                >
+                  <Check size={13} className="text-emerald-500" />
+                </button>
               </div>
             ))}
           </div>
