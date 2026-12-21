@@ -11,6 +11,8 @@ interface SidebarProps {
   onNavigate: (v: ViewKey) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  alertCount?: number;
+  onBellClick?: () => void;
 }
 
 const NAV: { key: ViewKey; label: string; icon: LucideIcon }[] = [
@@ -28,7 +30,7 @@ const NAV: { key: ViewKey; label: string; icon: LucideIcon }[] = [
   { key: 'settings', label: 'Settings', icon: Settings },
 ];
 
-export function Sidebar({ current, onNavigate, theme, onToggleTheme }: SidebarProps) {
+export function Sidebar({ current, onNavigate, theme, onToggleTheme, alertCount = 0, onBellClick }: SidebarProps) {
   const { user, signOut } = useAuth();
 
   return (
@@ -47,6 +49,7 @@ export function Sidebar({ current, onNavigate, theme, onToggleTheme }: SidebarPr
         {NAV.map((item) => {
           const Icon = item.icon;
           const active = current === item.key;
+          const showBadge = item.key === 'dashboard' && alertCount > 0;
           return (
             <button
               key={item.key}
@@ -55,12 +58,23 @@ export function Sidebar({ current, onNavigate, theme, onToggleTheme }: SidebarPr
             >
               <Icon size={18} />
               <span>{item.label}</span>
+              {showBadge && (
+                <span className="ml-auto flex-shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-semibold flex items-center justify-center animate-pulse">
+                  {alertCount > 99 ? '99+' : alertCount}
+                </span>
+              )}
             </button>
           );
         })}
       </nav>
 
       <div className="px-3 py-3 border-t border-slate-200 dark:border-slate-800 space-y-1">
+        {alertCount > 0 && onBellClick && (
+          <button onClick={onBellClick} className="nav-item w-full text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20">
+            <Bell size={18} />
+            <span>{alertCount} important alert{alertCount !== 1 ? 's' : ''}</span>
+          </button>
+        )}
         <button onClick={onToggleTheme} className="nav-item w-full">
           {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>

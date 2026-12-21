@@ -2,10 +2,10 @@
 
 ## Product intent & audience
 
-- Calendar/event management app with reminder notifications
-- Users expect persistence of all event changes (create/edit/delete) and active reminders for upcoming events
+- Calendar/event management app with reminder notifications; users expect persistence of all event changes and active reminders for upcoming events
 - Built on Vite + React with Supabase backend (auth + CRUD)
-- App includes multiple entity types beyond calendar: Notes, Tasks, Goals, Expenses, Memory, Documents, Reminders
+- Multiple entity types: Notes, Tasks, Goals, Expenses, Memory, Documents, Reminders, Calendar events
+- Users want proactive alerting for "important" items, not just scheduled event reminders
 
 ## Brand personality & voice
 
@@ -14,33 +14,31 @@
 
 ## Visual design & UX direction
 
-- Tailwind CSS for styling; Lucide React for icons (including UI elements like banner icons)
-- Components organized under `src/components/`; path alias `@/` maps to `src/`
-- Calendar view includes a permission prompt banner between header and calendar grid for enabling browser notifications
-- Toast-based fallback notifications when browser notifications aren't available/permitted
-- Modal save buttons show loading state ("Saving...") and disable (plus Cancel) while async save in progress; disabled until required fields are filled (title for most forms, valid amount for expenses, title/content for notes/memory)
+- Tailwind CSS; Lucide React icons (including banners/logos); components under `src/components/`; `@/` alias maps to `src/`
+- Calendar view has a notification permission prompt banner between header and calendar grid
+- Modal save buttons show loading state ("Saving..."), disable (+ Cancel) during async save; disabled until required fields are filled (title for most forms, valid amount for expenses, title/content for notes/memory)
+- Unified alerts panel: red-bordered panel in top-right, lists important items sorted by criticality, collapsible/dismissible
+- Sidebar shows pulsing red badge counter on Dashboard button plus bell button; alerts visible from anywhere in app
+- Urgency conveyed via color (red = critical/overdue/expired, amber = upcoming/expiring soon)
 
 ## Decisions, constraints & rationale
 
 - Event CRUD persists to Supabase via `useCrud` hook
-- All forms (Notes, Tasks, Goals, Expenses, Memory, Documents, Reminders, Calendar) use unified save pattern: `onSave` awaited, saving state tracked, buttons disabled during save to prevent double-click race conditions
-- Success confirmation toast appears via existing `useCrud` hook when save completes
-- Reminder system implemented as a polling hook checking today's events every 30 seconds
-- Fires notifications at `reminder_time` (if set) and again at event start time
-- Browser notifications require explicit user permission via in-app banner ("Enable" button)
-- Audio alert plays alongside browser notification — two-tone sound using Web Audio API (no audio files needed)
-- Notifications + audio only fire while app tab is open — known limitation
-- `reminder_time` field on events controls early notification timing
-- Auth context gates reminder system (runs while signed in)
-- **Realtime sync:** `useCrud` now uses optimistic updates (instant UI feedback on insert/update/delete) with automatic rollback on failure
-- Supabase realtime subscriptions enabled on all tables (notes, tasks, events, goals, milestones, documents, expenses, reminders, memories) — UI updates instantly from any source (same tab, other tabs, DB changes)
-- Optimistic update pattern: insert prepends to list, update patches in place, delete removes immediately; failed writes revert and show error
-- Realtime publication added via Supabase migration for all tables
+- Unified save pattern across all forms: awaited `onSave`, saving state, buttons disabled to prevent double-click races; success toast via `useCrud`
+- Reminder system: polling hook checks today's events every 30s; fires notifications at `reminder_time` (if set) and at event start
+- Browser notifications need explicit permission via in-app banner; toast fallback when unavailable/denied
+- Audio alert via Web Audio API (two-tone; distinct urgent tone for critical alerts) — no audio files; requires prior user gesture (assumed satisfied by permission interaction)
+- Notifications + audio only fire while app tab is open — accepted limitation
+- Auth context gates reminder/alert system (runs only while signed in); alerts are per-user
+- **Global important-item alerts (`useAlerts` watcher):** re-checks every 2 minutes across Tasks (overdue — red for high priority, due-today), Events (today), Reminders (overdue, extra urgency for critical), Documents (expired red, expiring ≤7 days amber)
+- New important item triggers: desktop notification (if permitted), audio chime (urgent tone for critical), and toast
+- **Realtime sync:** `useCrud` uses optimistic updates (instant UI, rollback on failure) with Supabase realtime subscriptions on all tables (notes, tasks, events, goals, milestones, documents, expenses, reminders, memories); publication added via migration
+- Optimistic pattern: insert prepends, update patches in place, delete removes immediately; failed writes revert with error toast
 
 ## Open questions & assumptions
 
-- No background/push notifications when tab is closed (assumed acceptable for current scope)
-- Polling interval (30s) may miss exact-second timing; assumed acceptable
-- Unknown if users need recurring event support or cross-day reminders (currently only checks today's events)
-- Web Audio API requires user interaction gesture before first playback in some browsers (assumed acceptable since notification permission implies prior interaction)
-- Auto-save after inline editing not yet implemented — current pattern is manual save with button; realtime sync handles cross-tab but auto-save UX is separate
+- No background/push notifications when tab closed (assumed acceptable)
+- 30s reminder polling may miss exact-second timing; 2-min alert polling delays awareness of newly important items slightly — assumed acceptable
+- Unknown if users need recurring events or cross-day reminders (alerts/reminders currently check today's items only)
+- Auto-save after inline editing not implemented — manual save button pattern; realtime handles cross-tab sync only
+- Alert importance rules (priorities, 7-day document window) are heuristic; may need tuning based on user feedback

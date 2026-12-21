@@ -19,6 +19,8 @@ import { SettingsView } from '@/components/SettingsView';
 import { Spinner } from '@/components/Feedback';
 import { useEventReminders } from '@/lib/useEventReminders';
 import { useSmartReminders } from '@/lib/useSmartReminders';
+import { useImportantAlerts } from '@/lib/useImportantAlerts';
+import { AlertsPanel } from '@/components/AlertsPanel';
 import type { ViewKey } from '@/lib/types';
 
 function AppContent() {
@@ -27,6 +29,8 @@ function AppContent() {
   const [view, setView] = useState<ViewKey>('dashboard');
   useEventReminders(!!session);
   useSmartReminders(!!session);
+  const { alerts, refresh: refreshAlerts } = useImportantAlerts(!!session);
+  const [alertsDismissed, setAlertsDismissed] = useState(false);
 
   if (loading) {
     return (
@@ -44,8 +48,11 @@ function AppContent() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950">
-      <Sidebar current={view} onNavigate={setView} theme={theme} onToggleTheme={toggleTheme} />
+      <Sidebar current={view} onNavigate={setView} theme={theme} onToggleTheme={toggleTheme} alertCount={alerts.length} onBellClick={() => { setAlertsDismissed(false); void refreshAlerts(); }} />
       <main className="flex-1 overflow-y-auto p-6">
+        {!alertsDismissed && alerts.length > 0 && (
+          <AlertsPanel alerts={alerts} onDismiss={() => setAlertsDismissed(true)} />
+        )}
         {view === 'dashboard' && <Dashboard onNavigate={setView} theme={theme} />}
         {view === 'notes' && <NotesView />}
         {view === 'tasks' && <TasksView />}
