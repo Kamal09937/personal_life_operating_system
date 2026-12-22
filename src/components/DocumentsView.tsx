@@ -150,12 +150,27 @@ function DocumentForm({ doc, onClose, onSave }: {
   const [saving, setSaving] = useState(false);
   const [fetchingTitle, setFetchingTitle] = useState(false);
   const [titleFetched, setTitleFetched] = useState(false);
+  const [userEditedTitle, setUserEditedTitle] = useState(false);
+
+  const fallbackTitle = (url: string): string => {
+    try {
+      const parsed = new URL(url);
+      const host = parsed.hostname.replace(/^www\./, '');
+      // Use the last two labels as the site name (handles co.uk-style correctly enough for a label)
+      const labels = host.split('.');
+      const site = labels.length > 2 ? labels[labels.length - 2] : labels[0];
+      const label = site.charAt(0).toUpperCase() + site.slice(1);
+      const path = parsed.pathname.replace(/\/+$/g, '').split('/').filter(Boolean)[0] ?? '';
+      return path ? `${label} — ${path}` : label;
+    } catch {
+      return '';
+    }
+  };
 
   useEffect(() => {
     const url = filePath.trim();
-    if (titleFetched) return;
+    if (titleFetched || userEditedTitle) return;
     if (!url || !/^https?:\/\/\S+$/i.test(url)) return;
-    if (title.trim() && !doc) return; // user already typed one — don't overwrite
 
     const controller = new AbortController();
     setFetchingTitle(true);
@@ -165,12 +180,15 @@ function DocumentForm({ doc, onClose, onSave }: {
           body: { url },
         });
         if (controller.signal.aborted) return;
-        if (!error && data?.title) {
-          setTitle(data.title);
+        const fetched = !error && data?.title ? String(data.title) : '';
+        // Always write a title: the page's real title, or the site's name as fallback
+        setTitle(fetched || fallbackTitle(url));
+        setTitleFetched(true);
+      } catch {
+        if (!controller.signal.aborted) {
+          setTitle(fallbackTitle(url));
           setTitleFetched(true);
         }
-      } catch {
-        /* title fetch is best-effort; user can still type manually */
       } finally {
         if (!controller.signal.aborted) setFetchingTitle(false);
       }
@@ -181,7 +199,7 @@ function DocumentForm({ doc, onClose, onSave }: {
       clearTimeout(timer);
       setFetchingTitle(false);
     };
-  }, [filePath, title, titleFetched, doc]);
+  }, [filePath, titleFetched, userEditedTitle]);
 
   const save = async () => {
     if (!title.trim() || saving) return;
@@ -205,7 +223,7 @@ function DocumentForm({ doc, onClose, onSave }: {
         <div>
           <label className="label">Title</label>
           <div className="relative">
-            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Driver's License" className="input pr-9" autoFocus />
+            <input value={title} onChange={(e) => { setTitle(e.target.value); setUserEditedTitle(true); }} placeholder="e.g. Driver's License" className="input pr-9" autoFocus />
             {fetchingTitle && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-sky-500" />}
           </div>
         </div>
@@ -213,9 +231,12 @@ function DocumentForm({ doc, onClose, onSave }: {
           <label className="label">File Link (URL or path)</label>
           <div className="relative">
             <Link2 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={filePath} onChange={(e) => { setFilePath(e.target.value); setTitleFetched(false); }} placeholder="https://... — the title fills in automatically" className="input pl-9" />
+            <input value={filePath} onChange={(e) => { setFilePath(e.target.value); setTitleFetched(false); setUserEditedTitle(false); }} placeholder="https://... — the title fills in automatically" className="input pl-9" />
           </div>
           {fetchingTitle && <p className="text-[11px] text-sky-500 mt-1">Fetching page title…</p>}
+          {!fetchingTitle && titleFetched && filePath.trim() && /^https?:\/\/\S+$/i.test(filePath.trim()) && (
+            <p className="text-[11px] text-emerald-500 mt-1">Title filled in automatically — edit it if you prefer a different name.</p>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
