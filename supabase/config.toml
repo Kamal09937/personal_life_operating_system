@@ -1,0 +1,4 @@
+project_id = "zp1v56uxy8rdx5ypatb0ockcb9tr6a"
+
+[functions.fetch-url-title]
+verify_jwt = true

@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
-import { Plus, Search, Trash2, Edit3, FileText, Archive, ExternalLink, AlertCircle } from 'lucide-react';
+import { useMemo, useState, useEffect } from 'react';
+import { Plus, Search, Trash2, Edit3, FileText, Archive, ExternalLink, AlertCircle, Link2, Loader2 } from 'lucide-react';
 import { useCrud } from '@/lib/useCrud';
 import type { DocumentItem } from '@/lib/types';
 import { fmtDate, daysUntil } from '@/lib/helpers';
 import { Modal } from '@/components/Modal';
 import { EmptyState } from '@/components/Feedback';
+import { supabase } from '@/lib/supabase';
 
 const CATEGORIES = ['General', 'ID Document', 'License', 'Certificate', 'Insurance', 'Contract', 'Passport', 'Medical', 'Tax', 'Other'];
 
@@ -147,6 +148,40 @@ function DocumentForm({ doc, onClose, onSave }: {
   const [tags, setTags] = useState(doc?.tags ?? '');
   const [expiryDate, setExpiryDate] = useState(doc?.expiry_date ?? '');
   const [saving, setSaving] = useState(false);
+  const [fetchingTitle, setFetchingTitle] = useState(false);
+  const [titleFetched, setTitleFetched] = useState(false);
+
+  useEffect(() => {
+    const url = filePath.trim();
+    if (titleFetched) return;
+    if (!url || !/^https?:\/\/\S+$/i.test(url)) return;
+    if (title.trim() && !doc) return; // user already typed one — don't overwrite
+
+    const controller = new AbortController();
+    setFetchingTitle(true);
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke('fetch-url-title', {
+          body: { url },
+        });
+        if (controller.signal.aborted) return;
+        if (!error && data?.title) {
+          setTitle(data.title);
+          setTitleFetched(true);
+        }
+      } catch {
+        /* title fetch is best-effort; user can still type manually */
+      } finally {
+        if (!controller.signal.aborted) setFetchingTitle(false);
+      }
+    }, 600);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      setFetchingTitle(false);
+    };
+  }, [filePath, title, titleFetched, doc]);
 
   const save = async () => {
     if (!title.trim() || saving) return;
@@ -169,11 +204,18 @@ function DocumentForm({ doc, onClose, onSave }: {
       <div className="space-y-4">
         <div>
           <label className="label">Title</label>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Driver's License" className="input" autoFocus />
+          <div className="relative">
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Driver's License" className="input pr-9" autoFocus />
+            {fetchingTitle && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-sky-500" />}
+          </div>
         </div>
         <div>
           <label className="label">File Link (URL or path)</label>
-          <input value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="https://... or /path/to/file" className="input" />
+          <div className="relative">
+            <Link2 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={filePath} onChange={(e) => { setFilePath(e.target.value); setTitleFetched(false); }} placeholder="https://... — the title fills in automatically" className="input pl-9" />
+          </div>
+          {fetchingTitle && <p className="text-[11px] text-sky-500 mt-1">Fetching page title…</p>}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
