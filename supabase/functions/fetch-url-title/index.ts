@@ -90,11 +90,18 @@ function decodeEntities(s: string): string {
     .replace(/&apos;/g, "'");
 }
 
+function friendlySiteName(url: URL): string | null {
+  return FRIENDLY_NAMES[url.hostname.replace(/^www\./, '')] ?? null;
+}
+
 function buildTitle(mediaType: string, name: string | null, url: URL): string | null {
   if (!name) return null;
   const clean = decodeEntities(name).replace(/\s+/g, ' ').trim().slice(0, 200);
   if (!clean) return null;
-  return mediaType === 'Page' ? clean : `${mediaType} — ${clean}`;
+  if (mediaType === 'Page') return clean;
+  // Prefer the platform's own name from the URL (e.g. YouTube), fall back to the generic type
+  const typeLabel = friendlySiteName(url) ?? mediaType;
+  return `${typeLabel} — ${clean}`;
 }
 
 Deno.serve(async (req) => {
@@ -150,7 +157,7 @@ Deno.serve(async (req) => {
       // Non-HTML content (direct video/audio/image files): name from the file itself
       if (!contentType.includes('html')) {
         const name = fileNameFromPath(finalUrl.pathname)
-          ?? FRIENDLY_NAMES[finalUrl.hostname.replace(/^www\./, '')]
+          ?? friendlySiteName(finalUrl)
           ?? finalUrl.hostname.replace(/^www\./, '');
         const title = buildTitle(mediaType, name, finalUrl);
         if (!title) {
@@ -181,7 +188,7 @@ Deno.serve(async (req) => {
 
       let pageTitle = extractTitle(html);
       if (!pageTitle && mediaType !== 'Page') pageTitle = fileNameFromPath(finalUrl.pathname);
-      if (!pageTitle) pageTitle = FRIENDLY_NAMES[finalUrl.hostname.replace(/^www\./, '')] ?? null;
+      if (!pageTitle) pageTitle = friendlySiteName(finalUrl);
 
       const title = buildTitle(mediaType, pageTitle, finalUrl);
       if (!title) {
