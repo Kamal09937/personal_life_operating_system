@@ -151,7 +151,6 @@ function DocumentForm({ doc, onClose, onSave }: {
   const [fetchingTitle, setFetchingTitle] = useState(false);
   const [titleFetched, setTitleFetched] = useState(false);
   const [userEditedTitle, setUserEditedTitle] = useState(false);
-  const [mediaType, setMediaType] = useState<string | null>(null);
 
   const fallbackTitle = (url: string): string => {
     try {
@@ -183,9 +182,7 @@ function DocumentForm({ doc, onClose, onSave }: {
         if (controller.signal.aborted) return;
         const fetched = !error && data?.title ? String(data.title) : '';
         // Always write a title: the page's real title, or the site's name as fallback
-        const fallback = fetched || fallbackTitle(url);
-        setTitle(fallback);
-        setMediaType(!error && data?.mediaType ? String(data.mediaType) : null);
+        setTitle(fetched || fallbackTitle(url));
         setTitleFetched(true);
       } catch {
         if (!controller.signal.aborted) {
@@ -238,9 +235,7 @@ function DocumentForm({ doc, onClose, onSave }: {
           </div>
           {fetchingTitle && <p className="text-[11px] text-sky-500 mt-1">Fetching page title…</p>}
           {!fetchingTitle && titleFetched && filePath.trim() && /^https?:\/\/\S+$/i.test(filePath.trim()) && (
-            <p className="text-[11px] text-emerald-500 mt-1">
-              {mediaType && mediaType !== 'Page' ? `Detected ${mediaType.toLowerCase()} — title filled in automatically.` : 'Title filled in automatically — edit it if you prefer a different name.'}
-            </p>
+            <p className="text-[11px] text-emerald-500 mt-1">Title filled in automatically — edit it if you prefer a different name.</p>
           )}
         </div>
         <div className="grid grid-cols-2 gap-3">
