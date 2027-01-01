@@ -5,11 +5,9 @@
 ## Application Preview
 
 ### Dashboard
-[Dahboard]<img width="1360" height="655" alt="image" src="https://github.com/user-attachments/assets/c0889e2e-bb43-4525-955c-51bb0be70abc" />
-
+[Dashboard]<img width="1356" height="648" alt="image" src="https://github.com/user-attachments/assets/7ede657e-4250-4c20-86a4-827eab5489c6" />
 
 ### calendar
-
 [Personal Life OS Calendar]<img width="1358" height="646" alt="calendar" src="https://github.com/user-attachments/assets/49f177ff-4088-47ab-a3e7-d44c1602cede" />
 
 ### AI Assistant
