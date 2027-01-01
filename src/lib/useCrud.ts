@@ -25,27 +25,11 @@ export function useCrud<T extends { id: string }>(table: string, orderBy: string
 
   const fetch = useCallback(async () => {
     setLoading(true);
-    // Paginate past the Data API's 1,000-row default cap
-    const PAGE = 1000;
-    const all: T[] = [];
-    let from = 0;
-    let loadError: string | null = null;
-    while (true) {
-      const { data, error } = await supabase
-        .from(table)
-        .select('*')
-        .order(orderBy, { ascending: false })
-        .range(from, from + PAGE - 1);
-      if (error) { loadError = error.message; break; }
-      const rows = (data ?? []) as T[];
-      all.push(...rows);
-      if (rows.length < PAGE) break;
-      from += PAGE;
-    }
-    if (loadError) {
-      toast('error', `Failed to load ${table}: ${loadError}`);
+    const { data, error } = await supabase.from(table).select('*').order(orderBy, { ascending: false });
+    if (error) {
+      toast('error', `Failed to load ${table}: ${error.message}`);
     } else {
-      setItems(sortItems(all));
+      setItems(sortItems((data ?? []) as T[]));
     }
     setLoading(false);
   }, [table, orderBy, toast, sortItems]);

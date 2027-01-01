@@ -1,33 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Reminder, ReminderPriority } from '@/lib/types';
-import { useAuth } from '@/lib/auth';
+import { useToast } from '@/components/Toast';
 
 const FIRED_KEY = 'lifeos:fired_smart_reminders';
 const POLL_MS = 30_000;
-
-// Fired-keys are scoped per signed-in user so accounts sharing a browser
-// don't suppress each other's alerts.
-function firedKeyFor(userId: string | undefined): string {
-  return userId ? `${FIRED_KEY}:${userId}` : FIRED_KEY;
-}
-
-function loadFired(key: string): Record<string, number> {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? '{}');
-  } catch {
-    return {};
-  }
-}
-
-function saveFired(key: string, map: Record<string, number>) {
-  const now = Date.now();
-  const pruned: Record<string, number> = {};
-  for (const [k, v] of Object.entries(map)) {
-    if (now - v < 86_400_000) pruned[k] = v;
-  }
-  localStorage.setItem(key, JSON.stringify(pruned));
-}
 
 // Keywords that indicate urgency / important detail / action needed
 const CRITICAL_KEYWORDS = [
@@ -44,6 +21,23 @@ const ACTION_KEYWORDS = [
 ];
 
 type ReminderUrgency = 'critical' | 'high' | 'normal';
+
+function loadFired(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(FIRED_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+function saveFired(map: Record<string, number>) {
+  const now = Date.now();
+  const pruned: Record<string, number> = {};
+  for (const [k, v] of Object.entries(map)) {
+    if (now - v < 86_400_000) pruned[k] = v;
+  }
+  localStorage.setItem(FIRED_KEY, JSON.stringify(pruned));
+}
 
 function classifyUrgency(reminder: Reminder): ReminderUrgency {
   const text = `${reminder.title} ${reminder.description}`.toLowerCase();
@@ -81,9 +75,9 @@ function playAlertSound(urgency: ReminderUrgency) {
 
     if (urgency === 'critical') {
       // Three urgent tones
-      playTone(880, 0, 0.15, 0.5);
-      playTone(880, 0.2, 0.15, 0.5);
-      playTone(1175, 0.4, 0.25, 0.5);
+      playTone(880, 0, 0.15, 0.35);
+      playTone(880, 0.2, 0.15, 0.35);
+      playTone(1175, 0.4, 0.25, 0.35);
     } else {
       // Standard two-tone
       playTone(880, 0, 0.18);
@@ -94,7 +88,7 @@ function playAlertSound(urgency: ReminderUrgency) {
   }
 }
 
-function fireNotification(reminder: Reminder, urgency: ReminderUrgency) {
+function fireNotification(reminder: Reminder, urgency: ReminderUrgency, toastFn: (type: 'success' | 'error' | 'info', message: string) => void) {
   const urgencyLabel = urgency === 'critical' ? 'CRITICAL' : urgency === 'high' ? 'High Priority' : '';
   const hasAction = hasActionKeywords(reminder);
   const timeLabel = reminder.reminder_time ? ` at ${reminder.reminder_time}` : '';
@@ -114,17 +108,16 @@ function fireNotification(reminder: Reminder, urgency: ReminderUrgency) {
       /* ignore */
     }
   }
+
+  // Always show toast as a fallback / additional alert
+  const toastType = urgency === 'critical' ? 'error' : 'info';
+  const prefix = urgency === 'critical' ? 'Critical reminder' : urgency === 'high' ? 'High-priority reminder' : 'Reminder';
+  toastFn(toastType, `${prefix}: ${reminder.title}${timeLabel}${hasAction ? ' — action needed' : ''}`);
 }
 
 export function useSmartReminders(enabled: boolean) {
-  const { user } = useAuth();
-  const userId = user?.id;
-  const firedKey = firedKeyFor(userId);
-  const firedRef = useRef<Record<string, number>>(loadFired(firedKey));
-
-  useEffect(() => {
-    firedRef.current = loadFired(firedKey);
-  }, [firedKey]);
+  const firedRef = useRef<Record<string, number>>(loadFired());
+  const toast = useToast();
 
   useEffect(() => {
     if (!enabled) return;
@@ -153,7 +146,7 @@ export function useSmartReminders(enabled: boolean) {
           if (!fired[key]) {
             fired[key] = Date.now();
             const urgency = classifyUrgency(reminder);
-            fireNotification(reminder, urgency);
+            fireNotification(reminder, urgency, toast);
           }
           continue;
         }
@@ -162,17 +155,17 @@ export function useSmartReminders(enabled: boolean) {
         const reminderMinutes = h * 60 + m;
         const diff = nowMinutes - reminderMinutes;
 
-        if (diff >= 0 && diff < POLL_MS / 1000) {
+        if (diff >= 0 && diff < 1) {
           const key = `${reminder.id}:${today}:timed`;
           if (!fired[key]) {
             fired[key] = Date.now();
             const urgency = classifyUrgency(reminder);
-            fireNotification(reminder, urgency);
+            fireNotification(reminder, urgency, toast);
           }
         }
       }
 
-      saveFired(firedKey, fired);
+      saveFired(fired);
     };
 
     void check();
@@ -181,7 +174,7 @@ export function useSmartReminders(enabled: boolean) {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [enabled, firedKey]);
+  }, [enabled, toast]);
 }
 
 export { classifyUrgency, hasActionKeywords, CRITICAL_KEYWORDS, ACTION_KEYWORDS };

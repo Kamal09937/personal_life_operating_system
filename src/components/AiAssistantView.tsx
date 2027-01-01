@@ -112,15 +112,9 @@ export function AiAssistantView({ onNavigate }: AiAssistantViewProps) {
       const result: AiResult = await processQuery(q);
       const assistantMsg: ChatMsg = { id: `tmp-a-${Date.now()}`, role: 'assistant', content: result.text, timestamp: Date.now(), actions: result.actions };
       setMessages((m) => [...m, assistantMsg]);
-      // Persist sequentially so created_at order matches conversation order on reload
-      const userSaved = await saveMessage({ role: 'user', content: q });
-      const assistantSaved = await saveMessage({ role: 'assistant', content: result.text, actions: result.actions });
-      // Swap temp ids for real db ids so delete/clear behaves correctly
-      setMessages((m) => m.map((x) => {
-        if (userSaved && x.id === userMsg.id) return { ...x, id: userSaved };
-        if (assistantSaved && x.id === assistantMsg.id) return { ...x, id: assistantSaved };
-        return x;
-      }));
+      // Persist both messages (fire after UI update so the screen responds instantly)
+      void saveMessage({ role: 'user', content: q });
+      void saveMessage({ role: 'assistant', content: result.text, actions: result.actions });
     } catch {
       const errMsg: ChatMsg = { id: `tmp-e-${Date.now()}`, role: 'assistant', content: 'Sorry, I ran into a problem processing your request. Please try again.', timestamp: Date.now() };
       setMessages((m) => [...m, errMsg]);
