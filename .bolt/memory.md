@@ -2,10 +2,10 @@
 
 ## Product intent & audience
 
-- Calendar/event management app with reminder notifications; users expect persistence of all event changes and active reminders for upcoming events
-- Built on Vite + React with Supabase backend (auth + CRUD)
-- Multiple entity types: Notes, Tasks, Goals, Expenses, Memory, Documents, Reminders, Calendar events
-- Users want proactive alerting for "important" items, both in-app and as desktop notifications; alerts must be clearable (clicking/seeing one clears its mark)
+- Personal life-management app on Vite + React with Supabase backend (auth + CRUD via `useCrud` hook); entities: Notes, Tasks, Goals, Expenses, Memory, Documents, Reminders, Calendar events
+- Proactive alerting for "important" items (in-app alerts panel, desktop notifications, audio); alerts must be clearable, and clearing persists
+- App also includes an AI Assistant that can save conversations and a Global Search page; saved AI chats are currently not searchable from Global Search
+- Reminders support recurring schedules (daily/weekly) but completing one does not yet schedule the next occurrence
 
 ## Brand personality & voice
 
@@ -15,35 +15,30 @@
 ## Visual design & UX direction
 
 - Tailwind CSS; Lucide React icons (including banners/logos); components under `src/components/`; `@/` alias maps to `src/`
-- Calendar view has a notification permission prompt banner between header and calendar grid
-- Modal save buttons show loading state ("Saving..."), disable (+ Cancel) during async save; disabled until required fields are filled (title for most forms, valid amount for expenses, title/content for notes/memory)
-- Unified alerts panel: red-bordered panel in top-right, lists important items sorted by criticality, collapsible/dismissible
-- Sidebar shows pulsing red badge counter on Dashboard button plus bell button; alerts visible from anywhere in app
-- Urgency conveyed via color (red = critical/overdue/expired, amber = upcoming/expiring soon)
-- Alert rows clear individually via a green checkmark on hover; green "clear all" checkmark at panel top; closing the panel (X) also clears all
+- Notification permission banner sits between header and calendar grid
+- Modal save buttons: "Saving..." loading state, disabled during async save, Cancel alongside; disabled until required fields valid (title for most, valid amount for expenses, title/content for notes/memory)
+- Unified alerts panel: red-bordered, top-right, sorted by criticality, collapsible; per-alert green checkmark to clear, green clear-all at top, closing (X) clears all
+- Sidebar: pulsing red badge on Dashboard button + bell button; alerts visible from anywhere
+- Urgency via color: red = critical/overdue/expired, amber = upcoming/expiring soon
+- Calendar is day-grid based; drag-and-drop rescheduling identified as a possible enhancement (not built)
 
 ## Decisions, constraints & rationale
 
-- Event CRUD persists to Supabase via `useCrud` hook
-- Unified save pattern across all forms: awaited `onSave`, saving state, buttons disabled to prevent double-click races; success toast via `useCrud`
-- Reminder system: polling hook checks today's events every 30s; fires notifications at `reminder_time` (if set) and at event start
-- Browser notifications need explicit permission via in-app banner; toast fallback when unavailable/denied
-- Audio alert via Web Audio API (two-tone; distinct urgent tone for critical alerts) — no audio files; requires prior user gesture (assumed satisfied by permission interaction)
-- Notifications + audio only fire while app tab is open — accepted limitation
-- Auth context gates reminder/alert system (runs only while signed in); alerts are per-user
-- **Global important-item alerts (`useAlerts` watcher):** re-checks every 2 minutes across Tasks (overdue — red for high priority, due-today), Events (today), Reminders (overdue, extra urgency for critical), Documents (expired red, expiring ≤7 days amber)
-- New important item triggers: desktop notification (if permitted), audio chime (urgent tone for critical), and toast
-- **Clearable alerts:** `useAlerts` supports dismissing individual alerts and clear-all; dismissal persists to the database so a cleared alert stays cleared across refreshes/reopens; dismissals are per-day, so still-outstanding items resurface the next day
-- Clicking a desktop notification focuses/brings the app window to the foreground
-- **Realtime sync:** `useCrud` uses optimistic updates (instant UI, rollback on failure) with Supabase realtime subscriptions on all tables (notes, tasks, events, goals, milestones, documents, expenses, reminders, memories); publication added via migration
-- Optimistic pattern: insert prepends, update patches in place, delete removes immediately; failed writes revert with error toast
-- Intermittent preview→DB proxy errors are transient network hiccups; app's rollback/error handling recovers gracefully — no code change needed
+- Reminder polling hook checks today's events every 30s; fires at `reminder_time` and event start. Global `useAlerts` watcher re-checks every 2 minutes across Tasks (overdue), Events (today), Reminders (overdue), Documents (expired/expiring ≤7 days)
+- New important items trigger desktop notification, audio chime (Web Audio API two-tone; urgent tone for critical — no audio files), and toast; clicking a notification focuses the app window. Audio assumed safe due to prior permission-banner gesture
+- Notifications/audio only fire while tab is open — accepted limitation; toast fallback when permission denied
+- Alert dismissal persists per-user, per-day (items resurface next day); auth context gates the reminder/alert system
+- Realtime sync: optimistic updates in `useCrud` (instant UI, rollback + error toast on failure) with Supabase realtime subscriptions on all tables; publication added via migration
+- Intermittent preview→DB proxy errors are transient; rollback/error handling recovers gracefully — no code change needed
+- Documents are link-based (no real file uploads yet)
+- Improvement roadmap proposed to user (pending decision): recommended starting with recurring-reminder roll-forward and a "missed while away" alerts summary; other candidates: searchable AI chat history, natural-language item creation via AI Assistant, recurring expenses, drag-and-drop calendar rescheduling, weekly digest, expense budgets with category alerts, file attachments for documents
 
 ## Open questions & assumptions
 
 - No background/push notifications when tab closed (assumed acceptable)
-- 30s reminder polling may miss exact-second timing; 2-min alert polling delays awareness of newly important items slightly — assumed acceptable
-- Unknown if users need recurring events or cross-day reminders (alerts/reminders currently check today's items only)
-- Auto-save after inline editing not implemented — manual save button pattern; realtime handles cross-tab sync only
-- Alert importance rules (priorities, 7-day document window) are heuristic; may need tuning based on user feedback
-- Per-day alert dismissal chosen as the "seen" semantic (rather than permanent dismissal) — assumed to match user expectation of "cleared when seen"
+- 30s/2min polling timing granularity assumed acceptable
+- Unknown if users need recurring events or cross-day reminders (checks are today-only)
+- Auto-save after inline editing not implemented — manual save pattern; realtime handles cross-tab sync only
+- Alert importance rules (priorities, 7-day document window) are heuristics; may need tuning
+- Per-day dismissal chosen as the "seen" semantic
+- Which roadmap improvements the user wants implemented is unresolved; recurring roll-forward + missed-alerts summary recommended first
