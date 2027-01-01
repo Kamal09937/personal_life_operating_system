@@ -5,7 +5,7 @@
 ## Application Preview
 
 ### Main Dashboard
-![Dashboard](public/images/dashboard.png)
+Screenshot 2027-01-01 215902.png
 
 ### AI Assistant
 ![AI Assistant](public/images/ai-assistant.png)
