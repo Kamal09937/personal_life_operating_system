@@ -4,12 +4,13 @@
 
 ## Application Preview
 
-### 4. Calendar
+### Dashboard
+[Dahboard]<img width="1360" height="655" alt="image" src="https://github.com/user-attachments/assets/c0889e2e-bb43-4525-955c-51bb0be70abc" />
+
+
+### calendar
 
 [Personal Life OS Calendar]<img width="1358" height="646" alt="calendar" src="https://github.com/user-attachments/assets/49f177ff-4088-47ab-a3e7-d44c1602cede" />
 
 ### AI Assistant
-![AI Assistant](public/images/)
-
-### Task Manager
-![Task Manager](public/images/)
+[AI Assistant]<img width="1360" height="650" alt="Screenshot 2027-01-01 220133" src="https://github.com/user-attachments/assets/e6c9dbcd-1771-4e1a-b08b-d59fbe31931c" />
