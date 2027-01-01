@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import type { Task, EventItem, Reminder, DocumentItem } from '@/lib/types';
 import { todayISO, isOverdue, daysUntil } from '@/lib/helpers';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/lib/auth';
 
 const FIRED_KEY = 'lifeos:fired_important_alerts';
 const POLL_MS = 120_000;
@@ -14,21 +15,27 @@ export interface ImportantAlert {
   severity: 'critical' | 'warning' | 'info';
 }
 
-function loadFired(): Record<string, number> {
+// Fired-keys are scoped per signed-in user so accounts sharing a browser
+// don't suppress each other's alerts.
+function firedKeyFor(userId: string | undefined): string {
+  return userId ? `${FIRED_KEY}:${userId}` : FIRED_KEY;
+}
+
+function loadFired(key: string): Record<string, number> {
   try {
-    return JSON.parse(localStorage.getItem(FIRED_KEY) ?? '{}');
+    return JSON.parse(localStorage.getItem(key) ?? '{}');
   } catch {
     return {};
   }
 }
 
-function saveFired(map: Record<string, number>) {
+function saveFired(key: string, map: Record<string, number>) {
   const now = Date.now();
   const pruned: Record<string, number> = {};
   for (const [k, v] of Object.entries(map)) {
     if (now - v < 86_400_000) pruned[k] = v;
   }
-  localStorage.setItem(FIRED_KEY, JSON.stringify(pruned));
+  localStorage.setItem(key, JSON.stringify(pruned));
 }
 
 function fmtRel(date: string): string {
@@ -114,10 +121,17 @@ function playAlert(severity: ImportantAlert['severity']) {
 }
 
 export function useImportantAlerts(enabled: boolean) {
-  const firedRef = useRef<Record<string, number>>(loadFired());
+  const { user } = useAuth();
+  const userId = user?.id;
+  const firedKey = firedKeyFor(userId);
+  const firedRef = useRef<Record<string, number>>(loadFired(firedKey));
   const toast = useToast();
   const [allAlerts, setAllAlerts] = useState<ImportantAlert[]>([]);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    firedRef.current = loadFired(firedKey);
+  }, [firedKey]);
 
   const loadDismissals = useCallback(async () => {
     const { data, error } = await supabase.from('alert_dismissals').select('alert_key');
@@ -170,8 +184,8 @@ export function useImportantAlerts(enabled: boolean) {
       }
     }
     if (anyFired) playAlert(hasCritical ? 'critical' : 'info');
-    saveFired(fired);
-  }, [enabled]);
+    saveFired(firedKey, fired);
+  }, [enabled, firedKey]);
 
   useEffect(() => {
     if (!enabled) return;

@@ -1,25 +1,32 @@
 import { useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { EventItem } from '@/lib/types';
+import { useAuth } from '@/lib/auth';
 
 const FIRED_KEY = 'lifeos:fired_reminders';
 const POLL_MS = 30_000;
 
-function loadFired(): Record<string, number> {
+// Fired-keys are scoped per signed-in user so accounts sharing a browser
+// don't suppress each other's alerts.
+function firedKeyFor(userId: string | undefined): string {
+  return userId ? `${FIRED_KEY}:${userId}` : FIRED_KEY;
+}
+
+function loadFired(key: string): Record<string, number> {
   try {
-    return JSON.parse(localStorage.getItem(FIRED_KEY) ?? '{}');
+    return JSON.parse(localStorage.getItem(key) ?? '{}');
   } catch {
     return {};
   }
 }
 
-function saveFired(map: Record<string, number>) {
+function saveFired(key: string, map: Record<string, number>) {
   const now = Date.now();
   const pruned: Record<string, number> = {};
   for (const [k, v] of Object.entries(map)) {
     if (now - v < 86_400_000) pruned[k] = v;
   }
-  localStorage.setItem(FIRED_KEY, JSON.stringify(pruned));
+  localStorage.setItem(firedKey, JSON.stringify(pruned));
 }
 
 function playAlertSound() {
@@ -67,7 +74,14 @@ function fireNotification(event: EventItem, when: 'now' | 'soon') {
 }
 
 export function useEventReminders(enabled: boolean) {
-  const firedRef = useRef<Record<string, number>>(loadFired());
+  const { user } = useAuth();
+  const userId = user?.id;
+  const firedKey = firedKeyFor(userId);
+  const firedRef = useRef<Record<string, number>>(loadFired(firedKey));
+
+  useEffect(() => {
+    firedRef.current = loadFired(firedKey);
+  }, [firedKey]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -96,7 +110,9 @@ export function useEventReminders(enabled: boolean) {
           const [rh, rm] = reminder.split(':').map(Number);
           const reminderMinutes = rh * 60 + rm;
           const diff = nowMinutes - reminderMinutes;
-          if (diff >= 0 && diff < 1) {
+          // Window must exceed the poll interval: background tabs throttle
+          // timers to ~1/min, so a 1-minute window misses and never re-fires
+          if (diff >= 0 && diff < POLL_MS / 1000) {
             const key = `${event.id}:${today}:reminder`;
             if (!fired[key]) {
               fired[key] = Date.now();
@@ -109,7 +125,7 @@ export function useEventReminders(enabled: boolean) {
           const [sh, sm] = start.split(':').map(Number);
           const startMinutes = sh * 60 + sm;
           const diff = nowMinutes - startMinutes;
-          if (diff >= 0 && diff < 1) {
+          if (diff >= 0 && diff < POLL_MS / 1000) {
             const key = `${event.id}:${today}:start`;
             if (!fired[key]) {
               fired[key] = Date.now();
@@ -119,7 +135,7 @@ export function useEventReminders(enabled: boolean) {
         }
       }
 
-      saveFired(fired);
+      saveFired(firedKey, fired);
     };
 
     void check();
@@ -128,5 +144,5 @@ export function useEventReminders(enabled: boolean) {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [enabled]);
+  }, [enabled, firedKey]);
 }
