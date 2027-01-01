@@ -6,9 +6,9 @@
 
 ### 4. Calendar
 
-![Personal Life OS Calendar](public/images/)
+![Personal Life OS Calendar](public/images/Screenshot 2027-01-01 220027.png)
 ### AI Assistant
-![AI Assistant](public/images/ai-assistant.png)
+![AI Assistant](public/images/)
 
 ### Task Manager
-![Task Manager](public/images/task-manager.png)
+![Task Manager](public/images/)
