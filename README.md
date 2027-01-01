@@ -4,9 +4,9 @@
 
 ## Application Preview
 
-### Main Dashboard
-Screenshot 2027-01-01 215902.png
+### 4. Calendar
 
+![Personal Life OS Calendar](public/images/)
 ### AI Assistant
 ![AI Assistant](public/images/ai-assistant.png)
 
